@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Генератор паролей</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --accent: #7c3aed;
+      --accent2: #a855f7;
+      --bg: #0a0a0f;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.09);
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 30% 30%, rgba(124,58,237,0.15) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 35% at 75% 70%, rgba(168,85,247,0.10) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      width: min(480px, 94vw);
+      padding: 40px 36px 36px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07);
+      backdrop-filter: blur(20px);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-align: center;
+      color: rgba(255,255,255,0.9);
+    }
+
+    /* ── password output ── */
+    .output-wrap {
+      position: relative;
+    }
+
+    .password-field {
+      width: 100%;
+      padding: 16px 52px 16px 18px;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: #e2d9ff;
+      font-family: 'Consolas', 'Fira Code', monospace;
+      font-size: 1.25rem;
+      letter-spacing: 0.12em;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.2s;
+      cursor: text;
+    }
+    .password-field:focus { border-color: rgba(124,58,237,0.6); }
+    .password-field.flash {
+      animation: flash 0.35s ease;
+    }
+    @keyframes flash {
+      0%,100% { background: rgba(0,0,0,0.35); }
+      40%      { background: rgba(124,58,237,0.18); }
+    }
+
+    .btn-copy {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px; height: 34px;
+      border: none;
+      background: rgba(255,255,255,0.07);
+      border-radius: 8px;
+      color: rgba(255,255,255,0.5);
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, color 0.15s, transform 0.15s;
+    }
+    .btn-copy:hover  { background: rgba(124,58,237,0.35); color: #fff; }
+    .btn-copy:active { transform: translateY(-50%) scale(0.9); }
+    .btn-copy.copied { background: rgba(34,197,94,0.3); color: #4ade80; }
+
+    /* ── strength bar ── */
+    .strength-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .strength-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .strength-label {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.35);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .strength-text {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      transition: color 0.3s;
+    }
+    .bars {
+      display: flex;
+      gap: 5px;
+    }
+    .bar {
+      flex: 1;
+      height: 4px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.08);
+      transition: background 0.35s ease;
+    }
+
+    /* ── length slider ── */
+    .length-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-label {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.45);
+      letter-spacing: 0.06em;
+    }
+    .length-val {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #c084fc;
+      min-width: 28px;
+      text-align: right;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.1);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 10px rgba(124,58,237,0.6);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+    /* ── checkboxes ── */
+    .options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      user-select: none;
+    }
+    .option:hover { border-color: rgba(124,58,237,0.4); background: rgba(124,58,237,0.08); }
+    .option input[type=checkbox] { display: none; }
+    .check-box {
+      width: 18px; height: 18px;
+      border-radius: 5px;
+      border: 1.5px solid rgba(255,255,255,0.2);
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .option input:checked ~ .check-box {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent;
+    }
+    .option-label {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.6);
+    }
+
+    /* ── generate button ── */
+    .btn-gen {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-size: 1rem;
+      font-family: inherit;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(124,58,237,0.45);
+      transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-gen::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%);
+      transform: translateX(-100%);
+      transition: transform 0.4s;
+    }
+    .btn-gen:hover  { transform: translateY(-2px); box-shadow: 0 12px 36px rgba(124,58,237,0.55); filter: brightness(1.1); }
+    .btn-gen:hover::after { transform: translateX(100%); }
+    .btn-gen:active { transform: translateY(1px); box-shadow: 0 4px 16px rgba(124,58,237,0.35); }
+
+    /* ── toast ── */
+    .toast {
+      position: fixed;
+      bottom: 32px; left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      padding: 10px 22px;
+      background: rgba(34,197,94,0.15);
+      border: 1px solid rgba(34,197,94,0.4);
+      border-radius: 50px;
+      font-size: 0.82rem;
+      color: #4ade80;
+      letter-spacing: 0.06em;
+      opacity: 0;
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1), opacity 0.35s;
+      z-index: 99;
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>🔐 Генератор паролей</h1>
+
+  <div class="output-wrap">
+    <input class="password-field" id="pwd-field" readonly value="Нажмите «Сгенерировать»" spellcheck="false">
+    <button class="btn-copy" id="btn-copy" title="Скопировать" onclick="copyPwd()">📋</button>
+  </div>
+
+  <div class="strength-wrap">
+    <div class="strength-row">
+      <span class="strength-label">Надёжность</span>
+      <span class="strength-text" id="strength-text">—</span>
+    </div>
+    <div class="bars" id="bars">
+      <div class="bar" id="b0"></div>
+      <div class="bar" id="b1"></div>
+      <div class="bar" id="b2"></div>
+      <div class="bar" id="b3"></div>
+    </div>
+  </div>
+
+  <div class="strength-wrap">
+    <div class="length-row">
+      <span class="section-label">Длина пароля</span>
+      <span class="length-val" id="len-val">8</span>
+    </div>
+    <input type="range" id="len-slider" min="4" max="32" value="8" oninput="onSlider()">
+  </div>
+
+  <div class="options">
+    <label class="option">
+      <input type="checkbox" id="opt-upper" checked>
+      <div class="check-box">✓</div>
+      <span class="option-label">A–Z (заглавные)</span>
+    </label>
+    <label class="option">
+      <input type="checkbox" id="opt-lower" checked>
+      <div class="check-box">✓</div>
+      <span class="option-label">a–z (строчные)</span>
+    </label>
+    <label class="option">
+      <input type="checkbox" id="opt-digits" checked>
+      <div class="check-box">✓</div>
+      <span class="option-label">0–9 (цифры)</span>
+    </label>
+    <label class="option">
+      <input type="checkbox" id="opt-sym">
+      <div class="check-box">✓</div>
+      <span class="option-label">!@#$ (символы)</span>
+    </label>
+  </div>
+
+  <button class="btn-gen" onclick="generate()">Сгенерировать</button>
+</div>
+
+<div class="toast" id="toast">✓ Скопировано в буфер обмена</div>
+
+<script>
+  const SETS = {
+    upper:  'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    lower:  'abcdefghijklmnopqrstuvwxyz',
+    digits: '0123456789',
+    sym:    '!@#$%^&*()-_=+[]{}|;:,.<>?',
+  };
+
+  const field    = document.getElementById('pwd-field');
+  const btnCopy  = document.getElementById('btn-copy');
+  const lenSlider = document.getElementById('len-slider');
+  const lenVal   = document.getElementById('len-val');
+  const toastEl  = document.getElementById('toast');
+  const bars     = [0,1,2,3].map(i => document.getElementById('b'+i));
+  const strengthText = document.getElementById('strength-text');
+
+  // Strength colours
+  const LEVELS = [
+    { label: 'Слабый',    color: '#ef4444', fill: 1 },
+    { label: 'Средний',   color: '#f97316', fill: 2 },
+    { label: 'Хороший',   color: '#eab308', fill: 3 },
+    { label: 'Отличный',  color: '#22c55e', fill: 4 },
+  ];
+
+  function calcStrength(pwd) {
+    let score = 0;
+    if (pwd.length >= 8)  score++;
+    if (pwd.length >= 14) score++;
+    if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+    if (/[0-9]/.test(pwd)) score++;
+    if (/[^A-Za-z0-9]/.test(pwd)) score++;
+    // map 0-5 → 0-3
+    return Math.min(3, Math.floor(score * 0.75));
+  }
+
+  function updateStrength(pwd) {
+    if (!pwd || pwd === 'Нажмите «Сгенерировать»') {
+      bars.forEach(b => b.style.background = 'rgba(255,255,255,0.08)');
+      strengthText.textContent = '—';
+      strengthText.style.color = 'rgba(255,255,255,0.3)';
+      return;
+    }
+    const lvl = LEVELS[calcStrength(pwd)];
+    bars.forEach((b, i) => {
+      b.style.background = i < lvl.fill ? lvl.color : 'rgba(255,255,255,0.08)';
+    });
+    strengthText.textContent = lvl.label;
+    strengthText.style.color = lvl.color;
+  }
+
+  function onSlider() {
+    lenVal.textContent = lenSlider.value;
+  }
+
+  // Cryptographically random char from string
+  function randChar(str) {
+    const arr = new Uint32Array(1);
+    let c;
+    do {
+      crypto.getRandomValues(arr);
+      c = arr[0] % 256;
+    } while (c >= Math.floor(256 / str.length) * str.length);
+    return str[c % str.length];
+  }
+
+  function generate() {
+    const len    = parseInt(lenSlider.value, 10);
+    const useUpper  = document.getElementById('opt-upper').checked;
+    const useLower  = document.getElementById('opt-lower').checked;
+    const useDigits = document.getElementById('opt-digits').checked;
+    const useSym    = document.getElementById('opt-sym').checked;
+
+    let pool = '';
+    const guaranteed = [];
+
+    if (useUpper)  { pool += SETS.upper;  guaranteed.push(randChar(SETS.upper));  }
+    if (useLower)  { pool += SETS.lower;  guaranteed.push(randChar(SETS.lower));  }
+    if (useDigits) { pool += SETS.digits; guaranteed.push(randChar(SETS.digits)); }
+    if (useSym)    { pool += SETS.sym;    guaranteed.push(randChar(SETS.sym));    }
+
+    if (!pool) {
+      field.value = 'Выберите хотя бы один тип символов';
+      updateStrength('');
+      return;
+    }
+
+    // Fill remaining slots
+    const remaining = len - guaranteed.length;
+    const extra = Array.from({ length: Math.max(0, remaining) }, () => randChar(pool));
+
+    // Shuffle via Fisher-Yates + crypto random
+    const all = [...guaranteed, ...extra];
+    for (let i = all.length - 1; i > 0; i--) {
+      const arr = new Uint32Array(1);
+      crypto.getRandomValues(arr);
+      const j = arr[0] % (i + 1);
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+
+    const pwd = all.join('');
+    field.value = pwd;
+    field.classList.remove('flash');
+    void field.offsetWidth;  // reflow
+    field.classList.add('flash');
+
+    updateStrength(pwd);
+    btnCopy.textContent = '📋';
+    btnCopy.classList.remove('copied');
+  }
+
+  function copyPwd() {
+    const pwd = field.value;
+    if (!pwd || pwd.length < 4) return;
+    navigator.clipboard.writeText(pwd).then(() => {
+      btnCopy.textContent = '✓';
+      btnCopy.classList.add('copied');
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2200);
+      setTimeout(() => { btnCopy.textContent = '📋'; btnCopy.classList.remove('copied'); }, 2200);
+    });
+  }
+
+  // Generate on load
+  generate();
+</script>
+</body>
+</html>
